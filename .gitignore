@@ -12,6 +12,12 @@ target/
 .settings
 .springBeans
 .sts4-cache
+.env
+.env.*
+application-local.properties
+
+.DS_Store
+Thumbs.db
 
 ### IntelliJ IDEA ###
 .idea
