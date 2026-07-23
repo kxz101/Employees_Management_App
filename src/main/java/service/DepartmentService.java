@@ -1,74 +1,98 @@
 package service;
 
+import dto.DepartmentCreateDTO;
 import dto.DepartmentEmployeeDTO;
+import exception.ResourceNotFoundException;
+import model.Department;
 import model.Employee;
+import model.RoleEnum;
+import model.User;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import repo.DepartmentRepo;
 import repo.EmployeeRepo;
+import repo.UserRepo;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 public class DepartmentService {
 
     private final DepartmentRepo departmentRepo;
     private final EmployeeRepo employeeRepo;
+    private final UserRepo userRepo;
 
-    public DepartmentService(DepartmentRepo departmentRepo, EmployeeRepo employeeRepo) {
+    public DepartmentService(DepartmentRepo departmentRepo, EmployeeRepo employeeRepo, UserRepo userRepo) {
         this.departmentRepo = departmentRepo;
         this.employeeRepo = employeeRepo;
+        this.userRepo = userRepo;
     }
 
-    public List<DepartmentEmployeeDTO> showDepartment(Long departmentId){
-
-        List<DepartmentEmployeeDTO> departmentEmployeeDTOList = new ArrayList<>();
-        List<Employee> departmentEmployees = employeeRepo.findByDepartment_DepartmentId(departmentId);
 
 
-        for(Employee employee : departmentEmployees){
+    @PreAuthorize("hasRole('ADMIN')")
+    public void createDepartment(DepartmentCreateDTO dto){
+        Department department = new Department();
 
-            DepartmentEmployeeDTO departmentEmployeeDTO = new DepartmentEmployeeDTO();
+        department.setDepartmentName(dto.getDepartmentName());
+        department.setLocation(dto.getLocation());
+        department.setPhoneNumber(dto.getPhoneNumber());
+        department.setEmail(dto.getEmail());
 
-            departmentEmployeeDTO.setDepartmentId(employee.getDepartment().getDepartmentId());
-            departmentEmployeeDTO.setDepartmentName(employee.getDepartment().getDepartmentName());
-            departmentEmployeeDTO.setLocation(employee.getDepartment().getLocation());
-            departmentEmployeeDTO.setEmployeeFirstName(employee.getFirstName());
-            departmentEmployeeDTO.setEmployeeLastName(employee.getLastName());
-
-            departmentEmployeeDTOList.add(departmentEmployeeDTO);
-
-        }
-
-        return departmentEmployeeDTOList;
-
+        departmentRepo.save(department);
     }
 
-    public List<DepartmentEmployeeDTO> showAllDepartments() {
+    @PreAuthorize("hasRole('ADMIN')")
+    public void assignManager(Long departmentId, Long employeeId){
 
-        List<Employee> employeeList = employeeRepo.findAll();
-        List<DepartmentEmployeeDTO> departmentEmployeeDTOList = new ArrayList<>();
+        Employee employee = employeeRepo.findById(employeeId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                                "Employee", employeeId
+                        )
+                );
 
-        for(Employee employee : employeeList){
-            DepartmentEmployeeDTO departmentEmployeeDTO = new DepartmentEmployeeDTO();
-
-            departmentEmployeeDTO.setDepartmentId(employee.getDepartment().getDepartmentId());
-            departmentEmployeeDTO.setDepartmentName(employee.getDepartment().getDepartmentName());
-            departmentEmployeeDTO.setLocation(employee.getDepartment().getLocation());
-            departmentEmployeeDTO.setEmployeeLastName(employee.getLastName());
-            departmentEmployeeDTO.setEmployeeFirstName(employee.getFirstName());
-
-            departmentEmployeeDTOList.add(departmentEmployeeDTO);
-        }
-
-        departmentEmployeeDTOList.sort(
-                Comparator.comparing(DepartmentEmployeeDTO::getDepartmentId)
-                        .thenComparing(DepartmentEmployeeDTO::getEmployeeLastName)
-                        .thenComparing(DepartmentEmployeeDTO::getEmployeeFirstName)
+        User user = userRepo.findByEmployee_EmployeeId(employeeId).orElseThrow(
+                ()-> new ResourceNotFoundException("No such employee for the id: ", employeeId)
         );
 
-        return departmentEmployeeDTOList;
+
+        if (user.getRole() == RoleEnum.ADMIN) {
+            throw new IllegalStateException(
+                    "An administrator cannot be assigned as a department manager"
+            );
+        }
+
+        Department department = departmentRepo.findById(departmentId)
+                .orElseThrow(
+                        () -> new ResourceNotFoundException(
+                                "Department",
+                                departmentId));
+
+        if (departmentRepo.existsByManager_EmployeeId(employeeId)) {
+            throw new IllegalStateException(
+                    "This employee already manages a department");
+        }
+
+        if (!Objects.equals(
+                employee.getDepartment().getDepartmentId(),
+                departmentId
+        )) {
+            throw new IllegalStateException(
+                    "The employee does not belong to this department");
+        }
+
+        if (department.getManager() != null) {
+            throw new IllegalStateException(
+                    "This department already has a manager");
+        }
+
+        department.setManager(employee);
+        user.setRole(RoleEnum.MANAGER);
+
     }
 
 

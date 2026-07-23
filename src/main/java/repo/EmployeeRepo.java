@@ -20,6 +20,13 @@ public interface EmployeeRepo extends JpaRepository<Employee, Long> {
 
     List<Employee> findByFirstNameAndLastName(String firstName, String lastName);
     List<Employee> findByBirthday(LocalDate birthday);
+    List<Employee>
+    findByDepartment_DepartmentIdAndFirstNameContainingIgnoreCaseAndLastNameContainingIgnoreCase(
+            Long departmentId,
+            String firstName,
+            String lastName
+    );
 
+    Long countByDepartment_DepartmentId(Long departmentId);
 
 }

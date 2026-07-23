@@ -33,15 +33,14 @@ public class Employee {
     @Column(nullable = false)
     private String address;
 
-    @Column(name = "hourly_rate", precision = 10, scale = 2)
-    private BigDecimal hourlyRate;
-
-
     @Column(name = "phone_number", unique = true, nullable = false)
     private String phoneNumber;
 
     @Column(unique = true, nullable = false)
     private String iban;
+
+    @Column(name = "hourly_rate", precision = 10, scale = 2)
+    private BigDecimal hourlyRate;
 
 
     @Column(name = "hire_date", nullable = false)

@@ -20,6 +20,9 @@ public class Department {
     @Column( name = "department_name", unique = true, nullable = false)
     private String departmentName;
 
+    @Column(name = "manager", unique = true)
+    private Employee manager;
+
     private String location;
 
     @Column(name = "phone_number", unique = true, nullable = false)

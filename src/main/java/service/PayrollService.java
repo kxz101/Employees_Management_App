@@ -1,18 +1,20 @@
 package service;
 
 import dto.PayrollOwnShowDTO;
-import model.Employee;
-import model.Payroll;
-import model.Shift;
-import model.TaxClass;
+import exception.ResourceNotFoundException;
+import model.*;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import repo.EmployeeRepo;
 import repo.PayrollRepo;
 
 import java.math.BigDecimal;
-import java.time.Duration;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 public class PayrollService {
@@ -20,10 +22,12 @@ public class PayrollService {
 
     private final EmployeeRepo employeeRepo;
     private final PayrollRepo payrollRepo;
+    private final EmployeeService employeeService;
 
-    public PayrollService(EmployeeRepo employeeRepo, PayrollRepo payrollRepo) {
+    public PayrollService(EmployeeRepo employeeRepo, PayrollRepo payrollRepo, EmployeeService employeeService) {
         this.employeeRepo = employeeRepo;
         this.payrollRepo = payrollRepo;
+        this.employeeService = employeeService;
     }
     // worked hours * hourly rate * tax % = new Wage
 
@@ -60,25 +64,117 @@ public class PayrollService {
     }
 
 
-    public PayrollOwnShowDTO showOnePayroll(Long employeeId, LocalDate month){
-        Employee employee = employeeRepo.findById(employeeId).orElseThrow();
-        PayrollOwnShowDTO payrollOwnShowDTO = new PayrollOwnShowDTO();
-        Payroll payroll = payrollRepo.findByEmployeeEmployeeIdAndPayrollMonth(employeeId,month).orElseThrow();
+    @Transactional(readOnly = true)
+    @PreAuthorize("isAuthenticated()")
+    public PayrollOwnShowDTO showOnePayroll(User user, LocalDate month){
+        Employee employee = employeeService.checkEmployeeForUser(user);
 
-        payrollOwnShowDTO.setDepartmentName(employee.getDepartment().getDepartmentName());
-        payrollOwnShowDTO.setFirstName(employee.getFirstName());
-        payrollOwnShowDTO.setLastName(employee.getLastName());
-        payrollOwnShowDTO.setHourlyRate(employee.getHourlyRate());
+        LocalDate normalizedMonth = month.withDayOfMonth(1);
+        Payroll payroll = payrollRepo.findByEmployee_EmployeeIdAndPayrollMonth(
+                employee.getEmployeeId(), normalizedMonth).orElseThrow(
+                ()-> new ResourceNotFoundException("No Payroll for employe id :",employee.getEmployeeId())
+        );
 
-        payrollOwnShowDTO.setWorkedHours(payroll.getWorkedHours());
-        payrollOwnShowDTO.setGrossWage(calcGrossWage(payroll));
-        payrollOwnShowDTO.setTaxRate(getTaxRate(payroll.getTaxClass()));
-        payrollOwnShowDTO.setNetWage(calcNetWage(payroll));
-
-        return payrollOwnShowDTO;
+        return payrollToPayrollShowDTO(payroll);
 
     }
 
+    //helper method
+    public PayrollOwnShowDTO payrollToPayrollShowDTO(Payroll payroll){
+
+        PayrollOwnShowDTO payrollOwnShowDTO = new PayrollOwnShowDTO();
+        Employee employee = payroll.getEmployee();
+        payrollOwnShowDTO.setDepartmentName(employee.getDepartment().getDepartmentName());
+        payrollOwnShowDTO.setFirstName(employee.getFirstName());
+        payrollOwnShowDTO.setLastName(employee.getLastName());
+        payrollOwnShowDTO.setHourlyRate(payroll.getHourlyRate());
+
+        payrollOwnShowDTO.setWorkedHours(payroll.getWorkedHours());
+        payrollOwnShowDTO.setGrossWage(payroll.getGrossWage());
+        payrollOwnShowDTO.setTaxRate(getTaxRate(payroll.getTaxClass()));
+        payrollOwnShowDTO.setNetWage(payroll.getNetWage());
+
+        return payrollOwnShowDTO;
+    }
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    public PayrollOwnShowDTO employeePayroll(User user, Long employeeId, LocalDate month){
+        Employee employee = employeeService.checkEmployeeForUser(user);
+
+        Employee desiredEmployee = employeeRepo.findById(employeeId).orElseThrow(
+                ()-> new ResourceNotFoundException("no employee with id",employeeId)
+        );
+
+        if(user.getRole() == RoleEnum.MANAGER && !Objects.equals(
+                desiredEmployee.getDepartment().getDepartmentId(), employee.getDepartment().getDepartmentId())){
+            throw new AccessDeniedException("You cannot access employees from different departments");
+        }
+
+        LocalDate normalizedMonth = month.withDayOfMonth(1);
+        Payroll payroll = payrollRepo.findByEmployee_EmployeeIdAndPayrollMonth(
+                desiredEmployee.getEmployeeId(), normalizedMonth).orElseThrow(
+                ()-> new ResourceNotFoundException("No Payroll for employe id :",desiredEmployee.getEmployeeId())
+        );
+
+        return payrollToPayrollShowDTO(payroll);
+    }
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN')")
+    public PayrollOwnShowDTO employeePayrollAdmin( Long employeeId, LocalDate month){
+
+        Employee desiredEmployee = employeeRepo.findById(employeeId).orElseThrow(
+                ()-> new ResourceNotFoundException("no employee with id",employeeId)
+        );
+
+
+        LocalDate normalizedMonth = month.withDayOfMonth(1);
+        Payroll payroll = payrollRepo.findByEmployee_EmployeeIdAndPayrollMonth(
+                desiredEmployee.getEmployeeId(), normalizedMonth).orElseThrow(
+                ()-> new ResourceNotFoundException("No Payroll for employe id :",desiredEmployee.getEmployeeId())
+        );
+
+        return payrollToPayrollShowDTO(payroll);
+    }
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    public List<PayrollOwnShowDTO> departmentPayrollForAMonth(User user, Long departmentId, LocalDate month){
+        Employee employee = employeeService.checkEmployeeForUser(user);
+
+
+        if(user.getRole() == RoleEnum.MANAGER &&
+                !Objects.equals(departmentId, employee.getDepartment().getDepartmentId())){
+            throw new AccessDeniedException("You cannot access payrolls from different departments");
+        }
+
+        LocalDate normalizedMonth = month.withDayOfMonth(1);
+
+        return payrollRepo
+                .findByEmployee_Department_DepartmentIdAndPayrollMonth(
+                        departmentId,
+                        normalizedMonth
+                )
+                .stream()
+                .map(this::payrollToPayrollShowDTO)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN')")
+    public List<PayrollOwnShowDTO> allEmployeesPayrollsForMonthAdmin( LocalDate month){
+
+        LocalDate normalizedMonth = month.withDayOfMonth(1);
+
+        return payrollRepo
+                .findByPayrollMonth(
+                        normalizedMonth
+                )
+                .stream()
+                .map(this::payrollToPayrollShowDTO)
+                .toList();
+    }
 }
 
 

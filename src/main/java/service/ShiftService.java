@@ -8,6 +8,7 @@ import model.*;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import repo.EmployeeRepo;
 import repo.ShiftRepo;
 
@@ -99,6 +100,7 @@ public class ShiftService {
     }
 
 
+    @Transactional(readOnly = true)
     @PreAuthorize("isAuthenticated()")
     public List<ShiftShowDTO> viewOwnShifts(User currentUser) {
         Employee employee =
@@ -130,6 +132,7 @@ public class ShiftService {
         return dto;
     }
 
+    @Transactional(readOnly = true)
     @PreAuthorize("isAuthenticated()")
     public List<ShiftShowDTO> viewDepartmentShifts(User currentUser){
         Employee employee =
@@ -144,6 +147,7 @@ public class ShiftService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
     @PreAuthorize("hasRole('ADMIN')")
     public List<ShiftShowDTO> viewAllDepartmentsShiftsAdmin(User currentUser){
 

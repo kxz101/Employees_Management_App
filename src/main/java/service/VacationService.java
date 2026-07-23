@@ -3,12 +3,12 @@ package service;
 import dto.VacationRequestDTO;
 import dto.VacationShowDTO;
 import exception.ResourceNotFoundException;
-import jakarta.transaction.Transactional;
 import model.*;
 import org.jspecify.annotations.NonNull;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import repo.EmployeeRepo;
 import repo.VacationRepo;
 
@@ -60,6 +60,7 @@ public class VacationService {
 
     }
 
+    @Transactional(readOnly = true)
     @PreAuthorize("isAuthenticated()")
     public List<VacationShowDTO> viewOwnVacationRequests(User currentUser){
 
@@ -96,6 +97,7 @@ public class VacationService {
 
 
 
+    @Transactional(readOnly = true)
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public List<VacationShowDTO> viewDepartmentVacationRequests(User currentUser) {
         Employee employee = employeeService.checkEmployeeForUser(currentUser);
@@ -110,7 +112,6 @@ public class VacationService {
         return vacationShowDTOList;
     }
 
-    @Transactional
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public void reviewVacationRequest(User currentUser, Long vacationId, boolean yes){
         Employee employee = employeeService.checkEmployeeForUser(currentUser);

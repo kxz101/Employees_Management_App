@@ -13,5 +13,6 @@ public interface DepartmentRepo extends JpaRepository<Department, Long> {
 
     Optional<Department> findByEmail(String email);
 
+    boolean existsByManager_EmployeeId(Long employeeId);
 
 }
