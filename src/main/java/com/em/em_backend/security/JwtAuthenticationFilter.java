@@ -19,6 +19,7 @@ import com.em.em_backend.service.JWTService;
 import java.io.IOException;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.UUID;
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -54,18 +55,31 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
             User user = userRepo.findById(userId).orElseThrow();
 
-            if (jwtService.isTokenValid(token, user) && SecurityContextHolder
+            if (jwtService.isTokenValid(token, user)
+                    && SecurityContextHolder
                     .getContext()
                     .getAuthentication() == null) {
 
-                String authorityName = "ROLE_"+ user.getRole().name();
+                UUID sessionId = jwtService.extractSessionId(token);
 
-                SimpleGrantedAuthority authority = new SimpleGrantedAuthority(authorityName);
+                String authorityName =
+                        "ROLE_" + user.getRole().name();
+
+                SimpleGrantedAuthority authority =
+                        new SimpleGrantedAuthority(authorityName);
 
                 UsernamePasswordAuthenticationToken authentication =
-                        new UsernamePasswordAuthenticationToken(user, null, List.of(authority));
+                        new UsernamePasswordAuthenticationToken(
+                                user,
+                                null,
+                                List.of(authority)
+                        );
 
-                SecurityContextHolder.getContext().setAuthentication(authentication);
+                authentication.setDetails(sessionId);
+
+                SecurityContextHolder
+                        .getContext()
+                        .setAuthentication(authentication);
             }
         } catch (JwtException | IllegalArgumentException | NoSuchElementException exception) {
             SecurityContextHolder.clearContext();

@@ -32,6 +32,7 @@ public class DepartmentService {
 
 
 
+    @Transactional
     @PreAuthorize("hasRole('ADMIN')")
     public void createDepartment(DepartmentCreateDTO dto, User user, UUID sessionId){
         Department department = new Department();

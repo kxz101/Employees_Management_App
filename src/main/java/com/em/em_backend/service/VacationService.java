@@ -41,6 +41,7 @@ public class VacationService {
     }
 
 
+    @Transactional
     @PreAuthorize("isAuthenticated()")
     public void submitVacationRequest(User user,VacationRequestDTO dto, UUID sessionId) {
         Employee employee = employeeService.checkEmployeeForUser(user);

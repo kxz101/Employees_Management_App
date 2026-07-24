@@ -75,4 +75,11 @@ public class JWTService {
         }
     }
 
+    public UUID extractSessionId(String token) {
+        String sessionId = extractClaims(token)
+                .get("sessionId", String.class);
+
+        return UUID.fromString(sessionId);
+    }
+
 }

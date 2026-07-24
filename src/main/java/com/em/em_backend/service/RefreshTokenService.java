@@ -1,9 +1,12 @@
 package com.em.em_backend.service;
 
+import com.em.em_backend.exception.InvalidRefreshTokenException;
 import com.em.em_backend.model.RefreshToken;
 import com.em.em_backend.model.User;
+import com.em.em_backend.record.RefreshTokenRotationResult;
 import org.springframework.stereotype.Service;
 import com.em.em_backend.repo.RefreshTokenRepo;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -69,4 +72,53 @@ public class RefreshTokenService {
             throw new IllegalStateException("SHA-256 is not available", exception);
         }
     }
+
+    @Transactional
+    public RefreshTokenRotationResult rotateRefreshToken(
+            String rawRefreshToken) {
+        String tokenHash = hashToken(rawRefreshToken);
+
+        RefreshToken refreshToken = refreshTokenRepo
+                .findByTokenHash(tokenHash)
+                .orElseThrow(() ->
+                        new InvalidRefreshTokenException(
+                                "Invalid refresh token"
+                        )
+                );
+
+        Instant now = Instant.now();
+
+        if (!refreshToken.getExpiresAt().isAfter(now)) {
+            throw new InvalidRefreshTokenException(
+                    "Refresh token has expired"
+            );
+        }
+
+        String newRawRefreshToken = generateRawToken();
+
+        refreshToken.setTokenHash(
+                hashToken(newRawRefreshToken)
+        );
+
+        refreshToken.setExpiresAt(
+                now.plus(7, ChronoUnit.DAYS)
+        );
+
+        refreshTokenRepo.save(refreshToken);
+
+        return new RefreshTokenRotationResult(
+                newRawRefreshToken,
+                refreshToken.getUser(),
+                refreshToken.getSessionId()
+        );
+    }
+    @Transactional
+    public void logout(String rawRefreshToken) {
+        String tokenHash = hashToken(rawRefreshToken);
+
+        refreshTokenRepo
+                .findByTokenHash(tokenHash)
+                .ifPresent(refreshTokenRepo::delete);
+    }
+
 }

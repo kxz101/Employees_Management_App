@@ -11,11 +11,13 @@ import java.util.UUID;
 
 public interface RefreshTokenRepo extends JpaRepository<RefreshToken, Long> {
 
-    Optional<RefreshToken> findByTokenHash(String tokenHash);
 
     List<RefreshToken> findByUser_UserId(Long userId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<RefreshToken> findBySessionId(UUID sessionId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<RefreshToken> findByTokenHash(String tokenHash);
 }
 
