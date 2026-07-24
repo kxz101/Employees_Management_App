@@ -2,10 +2,7 @@ package com.em.em_backend.service;
 
 import com.em.em_backend.dto.DepartmentCreateDTO;
 import com.em.em_backend.exception.ResourceNotFoundException;
-import com.em.em_backend.model.Department;
-import com.em.em_backend.model.Employee;
-import com.em.em_backend.model.RoleEnum;
-import com.em.em_backend.model.User;
+import com.em.em_backend.model.*;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import com.em.em_backend.repo.DepartmentRepo;
@@ -14,6 +11,7 @@ import com.em.em_backend.repo.UserRepo;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Objects;
+import java.util.UUID;
 
 @Service
 public class DepartmentService {
@@ -21,17 +19,21 @@ public class DepartmentService {
     private final DepartmentRepo departmentRepo;
     private final EmployeeRepo employeeRepo;
     private final UserRepo userRepo;
+    private final SessionLimitService sessionLimitService;
+    private final DatabaseLimitService databaseLimitService;
 
-    public DepartmentService(DepartmentRepo departmentRepo, EmployeeRepo employeeRepo, UserRepo userRepo) {
+    public DepartmentService(DepartmentRepo departmentRepo, EmployeeRepo employeeRepo, UserRepo userRepo, SessionLimitService sessionLimitService, DatabaseLimitService databaseLimitService) {
         this.departmentRepo = departmentRepo;
         this.employeeRepo = employeeRepo;
         this.userRepo = userRepo;
+        this.sessionLimitService = sessionLimitService;
+        this.databaseLimitService = databaseLimitService;
     }
 
 
 
     @PreAuthorize("hasRole('ADMIN')")
-    public void createDepartment(DepartmentCreateDTO dto){
+    public void createDepartment(DepartmentCreateDTO dto, User user, UUID sessionId){
         Department department = new Department();
 
         department.setDepartmentName(dto.getDepartmentName());
@@ -39,6 +41,10 @@ public class DepartmentService {
         department.setPhoneNumber(dto.getPhoneNumber());
         department.setEmail(dto.getEmail());
 
+        databaseLimitService.ensureCanCreate(
+                RecordType.DEPARTMENT
+        );
+        sessionLimitService.consumeCreation(sessionId, user);
         departmentRepo.save(department);
     }
 

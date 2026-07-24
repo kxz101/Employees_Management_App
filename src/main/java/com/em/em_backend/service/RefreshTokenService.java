@@ -12,20 +12,20 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
+import java.util.UUID;
 
 @Service
 public class RefreshTokenService {
 
     private final RefreshTokenRepo refreshTokenRepo;
-    private final SecureRandom secureRandom;
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
-    public RefreshTokenService(RefreshTokenRepo refreshTokenRepo, SecureRandom secureRandom) {
+    public RefreshTokenService(RefreshTokenRepo refreshTokenRepo) {
         this.refreshTokenRepo = refreshTokenRepo;
-        this.secureRandom = secureRandom;
     }
 
 //it generates and also saves the refresh token inside the database and returns the raw token (stores hashed)
-    public String generateRefreshToken(User user){
+    public String generateRefreshToken(User user, UUID sessionId){
 
         Instant now = Instant.now();
         String rawRefreshToken = generateRawToken();
@@ -36,6 +36,7 @@ public class RefreshTokenService {
         refreshToken.setUser(user);
         refreshToken.setCreatedAt(now);
         refreshToken.setExpiresAt(now.plus(7, ChronoUnit.DAYS));
+        refreshToken.setSessionId(sessionId);
 
         refreshTokenRepo.save(refreshToken);
 
@@ -45,7 +46,7 @@ public class RefreshTokenService {
     private String generateRawToken(){
         byte[] randomBytes = new byte[32];
 
-        secureRandom.nextBytes(randomBytes);
+        SECURE_RANDOM.nextBytes(randomBytes);
 
         return Base64.getUrlEncoder()
                 .withoutPadding()

@@ -7,6 +7,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import com.em.em_backend.repo.UserRepo;
 
+import java.util.UUID;
+
 @Service
 public class AuthService {
 
@@ -34,14 +36,19 @@ public class AuthService {
         User user = userRepo.findByUsername(dto.getUsername())
                 .orElseThrow(() -> new RuntimeException("Invalid username or password"));
 
+
+
         boolean passwordMatches = passwordEncoder.matches(dto.getPassword(), user.getPasswordHash());
 
         if(!passwordMatches){
             throw new RuntimeException("Invalid username or password");
         }
 
-        String rawRefreshToken = refreshTokenService.generateRefreshToken(user);
-        String accessToken = jwtService.generateToken(user);
+        UUID sessionId = UUID.randomUUID();
+
+        String rawRefreshToken = refreshTokenService.generateRefreshToken(user,sessionId);
+        String accessToken = jwtService.generateAccessToken(user, sessionId);
+
 
         return new LoginResult(accessToken, rawRefreshToken, 900, user.getRole());
 

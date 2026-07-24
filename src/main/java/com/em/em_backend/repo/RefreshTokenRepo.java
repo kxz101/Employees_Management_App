@@ -1,14 +1,21 @@
 package com.em.em_backend.repo;
 
 import com.em.em_backend.model.RefreshToken;
-import com.em.em_backend.model.User;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 
+import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 public interface RefreshTokenRepo extends JpaRepository<RefreshToken, Long> {
 
     Optional<RefreshToken> findByTokenHash(String tokenHash);
-    Optional<User> findByUser(User user);
 
+    List<RefreshToken> findByUser_UserId(Long userId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<RefreshToken> findBySessionId(UUID sessionId);
 }
+

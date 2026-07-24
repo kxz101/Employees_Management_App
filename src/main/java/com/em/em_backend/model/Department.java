@@ -1,13 +1,12 @@
 package com.em.em_backend.model;
 
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 
 @Entity
 @Table(name = "departments")
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 public class Department {
@@ -21,7 +20,7 @@ public class Department {
     private String departmentName;
 
     @OneToOne
-    @JoinColumn(name = "employeeId")
+    @JoinColumn(name = "manager_employee_id")
     private Employee manager;
 
     private String location;

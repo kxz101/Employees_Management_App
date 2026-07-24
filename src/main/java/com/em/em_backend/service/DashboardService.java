@@ -117,6 +117,44 @@ public class DashboardService {
 
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
+    public List<DashboardActivityShowDTO> showAllDashboardActivitiesAdmin(){
+
+        List<DashboardActivityShowDTO> dtoList = new ArrayList<>();
+
+        List<DashboardActivityShowDTO> vacationActivities =
+                vacationRepo.findAll()
+                        .stream()
+                        .map(this::vacationToDashboard)
+                        .toList();
+
+        List<DashboardActivityShowDTO> payrollActivities =
+                payrollRepo.findAll()
+                        .stream()
+                        .map(this::payrollToDashboard)
+                        .toList();
+
+        List<DashboardActivityShowDTO> shiftActivities =
+                shiftRepo.findAll()
+                        .stream()
+                        .map(this::shiftToDashboard)
+                        .toList();
+
+        return Stream.of(
+                        vacationActivities,
+                        payrollActivities,
+                        shiftActivities
+                )
+                .flatMap(Collection::stream)
+                .sorted(
+                        Comparator.comparing(
+                                DashboardActivityShowDTO::getActivityDate
+                        ).reversed()
+                )
+                .toList();
+
+    }
+
 
 
 

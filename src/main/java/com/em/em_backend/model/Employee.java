@@ -1,16 +1,15 @@
 package com.em.em_backend.model;
 
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
 @Entity
 @Table(name = "employees")
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 
@@ -39,7 +38,7 @@ public class Employee {
     @Column(unique = true, nullable = false)
     private String iban;
 
-    @Column(name = "hourly_rate", precision = 10, scale = 2)
+    @Column(name = "hourly_rate", precision = 10, scale = 2, nullable = false)
     private BigDecimal hourlyRate;
 
 
@@ -47,7 +46,7 @@ public class Employee {
     private LocalDate hireDate;
 
     @ManyToOne
-    @JoinColumn(name = "department_id")
+    @JoinColumn(name = "department_id", nullable = false)
     private Department department;
 
 }

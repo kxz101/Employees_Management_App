@@ -22,7 +22,7 @@ public class AuthController {
     private final boolean cookieSecure;
 
     public AuthController(AuthService authService,
-                          @Value("${app.cookie-secure") boolean cookieSecure){
+                          @Value("${app.cookie-secure}") boolean cookieSecure){
         this.authService = authService;
         this.cookieSecure = cookieSecure;
     }
@@ -39,7 +39,7 @@ public class AuthController {
         LoginResult result = authService.login(dto);
 
         ResponseCookie refreshCookie = ResponseCookie
-                .from("refresh+token", result.getRefreshToken())
+                .from("refresh_token", result.getRefreshToken())
                 .httpOnly(true)
                 .secure(cookieSecure)
                 .sameSite("Strict")
@@ -52,6 +52,7 @@ public class AuthController {
                 result.getExpiresInSeconds(),
                 result.getRole()
         );
+
 
         return ResponseEntity.ok()
                 .header(

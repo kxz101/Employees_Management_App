@@ -1,16 +1,15 @@
 package com.em.em_backend.model;
 
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "users")
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 
@@ -36,15 +35,6 @@ public class User {
 
     @Column(nullable = false)
     private Boolean enabled;
-
-    @Column(name = "last_login")
-    private LocalDateTime lastLogin;
-
-    @Column(name = "failed_login")
-    private Long failedLogin;
-
-    @Column(name = "locked_until")
-    private LocalDateTime lockedUntil;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "role", nullable = false)

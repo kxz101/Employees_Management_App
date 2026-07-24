@@ -1,9 +1,7 @@
 package com.em.em_backend.model;
 
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -12,8 +10,17 @@ import java.time.LocalDateTime;
 
 
 @Entity
-@Table(name = "payrolls")
-@Data
+@Table(
+        name = "payrolls",
+        uniqueConstraints = {
+                @UniqueConstraint(
+                        name = "uk_payroll_employee_month",
+                        columnNames = {"employee_id", "payroll_month"}
+                )
+        }
+)
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 
@@ -25,10 +32,10 @@ public class Payroll {
         private Long payrollId;
 
         @ManyToOne
-        @JoinColumn(name = "employee_id")
+        @JoinColumn(name = "employee_id",nullable = false)
         private Employee employee;
 
-        @Column(name = "payroll_month")
+        @Column(name = "payroll_month",nullable = false)
         private LocalDate payrollMonth;
 
         @Column(name = "hourly_rate",nullable = false, precision = 10, scale = 2)

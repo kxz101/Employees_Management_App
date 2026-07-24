@@ -14,6 +14,7 @@ import javax.crypto.SecretKey;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
+import java.util.UUID;
 
 @Service
 public class JWTService {
@@ -25,7 +26,7 @@ public class JWTService {
         this.signingKey = Keys.hmacShaKeyFor(keyBytes);
     }
 
-    public String generateToken(User user){
+    public String generateAccessToken(User user, UUID sessionId){
 
         Instant now = Instant.now();
         Instant expiresAt = now.plus(15, ChronoUnit.MINUTES);
@@ -33,6 +34,7 @@ public class JWTService {
         return Jwts.builder().subject(user.getUserId().toString())
                 .claim("role", user.getRole().name())
                 .claim("username", user.getUsername())
+                .claim("sessionId", sessionId.toString())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(expiresAt))
                 .signWith(signingKey)

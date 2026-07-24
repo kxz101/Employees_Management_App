@@ -5,6 +5,7 @@ import com.em.em_backend.dto.EmployeeCreateDTO;
 import com.em.em_backend.dto.EmployeeShowDTO;
 import com.em.em_backend.exception.ResourceNotFoundException;
 import com.em.em_backend.model.Employee;
+import com.em.em_backend.model.RecordType;
 import com.em.em_backend.model.User;
 import com.em.em_backend.repo.DepartmentRepo;
 import com.em.em_backend.repo.EmployeeRepo;
@@ -13,20 +14,25 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.UUID;
 
 @Service
 public class EmployeeService {
 
     private final EmployeeRepo employeeRepo;
     private final DepartmentRepo departmentRepo;
+    private final SessionLimitService sessionLimitService;
+    private final DatabaseLimitService databaseLimitService;
 
 
 
-    public EmployeeService(EmployeeRepo employeeRepo, DepartmentRepo departmentRepo)
+    public EmployeeService(EmployeeRepo employeeRepo, DepartmentRepo departmentRepo, SessionLimitService sessionLimitService, DatabaseLimitService databaseLimitService)
                             {
         this.employeeRepo = employeeRepo;
         this.departmentRepo = departmentRepo;
-    }
+        this.sessionLimitService = sessionLimitService;
+        this.databaseLimitService = databaseLimitService;
+                            }
 
     //helper method
     public Employee checkEmployeeForUser(User currentUser) {
@@ -131,9 +137,14 @@ public class EmployeeService {
     }
 
 
+    @Transactional
     @PreAuthorize("hasRole('ADMIN')")
-    public void createEmployee(EmployeeCreateDTO dto){
+    public void createEmployee(EmployeeCreateDTO dto, User user, UUID sessionId){
         Employee newEmployee = new Employee();
+
+        databaseLimitService.ensureCanCreate(
+                RecordType.EMPLOYEE
+        );
 
         newEmployee.setFirstName(dto.getFirstName());
         newEmployee.setLastName(dto.getLastName());
@@ -148,6 +159,11 @@ public class EmployeeService {
         );
         newEmployee.setHourlyRate(dto.getHourlyRate());
 
+
+        sessionLimitService.consumeCreation(
+                sessionId,
+                user
+        );
 
         employeeRepo.save(newEmployee);
     }

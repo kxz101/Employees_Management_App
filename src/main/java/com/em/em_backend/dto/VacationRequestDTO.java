@@ -8,8 +8,7 @@ import java.time.LocalDate;
 public class VacationRequestDTO {
 
     private Long employeeId;
-
-    private LocalDate requestDate;
+    
     private LocalDate startDate;
     private LocalDate endDate;
 

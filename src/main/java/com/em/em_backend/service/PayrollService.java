@@ -83,6 +83,7 @@ public class PayrollService {
 
         PayrollOwnShowDTO payrollOwnShowDTO = new PayrollOwnShowDTO();
         Employee employee = payroll.getEmployee();
+        payrollOwnShowDTO.setEmployeeId(payroll.getEmployee().getEmployeeId());
         payrollOwnShowDTO.setDepartmentName(employee.getDepartment().getDepartmentName());
         payrollOwnShowDTO.setFirstName(employee.getFirstName());
         payrollOwnShowDTO.setLastName(employee.getLastName());

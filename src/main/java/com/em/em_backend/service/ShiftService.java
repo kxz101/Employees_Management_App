@@ -17,6 +17,7 @@ import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 
 @Service
 public class ShiftService {
@@ -24,11 +25,15 @@ public class ShiftService {
     private final ShiftRepo shiftRepo;
     private final EmployeeRepo employeeRepo;
     private final EmployeeService employeeService;
+    private final SessionLimitService sessionLimitService;
+    private final DatabaseLimitService databaseLimitService;
 
-    public ShiftService(ShiftRepo shiftRepo, EmployeeRepo employeeRepo, EmployeeService employeeService) {
+    public ShiftService(ShiftRepo shiftRepo, EmployeeRepo employeeRepo, EmployeeService employeeService, SessionLimitService sessionLimitService, DatabaseLimitService databaseLimitService) {
         this.shiftRepo = shiftRepo;
         this.employeeRepo = employeeRepo;
         this.employeeService = employeeService;
+        this.sessionLimitService = sessionLimitService;
+        this.databaseLimitService = databaseLimitService;
     }
 
 
@@ -56,8 +61,9 @@ public class ShiftService {
         return sum;
     }
 
+    @Transactional
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
-    public void createShift(User currentUser, ShiftCreateDTO dto){
+    public void createShift(User currentUser, ShiftCreateDTO dto, UUID sessionId){
         Employee employee =
                 employeeService.checkEmployeeForUser(currentUser);
         Shift shift = new Shift();
@@ -66,6 +72,9 @@ public class ShiftService {
                 ()-> new ResourceNotFoundException("no employee with id ", dto.getEmployeeId())
         );
 
+        databaseLimitService.ensureCanCreate(
+                RecordType.SHIFT
+        );
 
         if(currentUser.getRole() == RoleEnum.MANAGER) {
             if (!Objects.equals(employee.getDepartment().getDepartmentId(), shiftEmployee.getDepartment().getDepartmentId())) {
@@ -92,6 +101,11 @@ public class ShiftService {
         shift.setEndTime(dto.getEndTime());
         shift.setShiftTime(shiftTimeCalc(shift));
         shift.setStatus(StatusEnum.PENDING);
+
+        sessionLimitService.consumeCreation(
+                sessionId,
+                currentUser
+        );
 
         shiftRepo.save(shift);
     }

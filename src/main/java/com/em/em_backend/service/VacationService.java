@@ -12,10 +12,12 @@ import org.springframework.transaction.annotation.Transactional;
 import com.em.em_backend.repo.EmployeeRepo;
 import com.em.em_backend.repo.VacationRepo;
 
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 
 @Service
 public class VacationService {
@@ -23,11 +25,15 @@ public class VacationService {
     private final EmployeeRepo employeeRepo;
     private final VacationRepo vacationRepo;
     private final EmployeeService employeeService;
+    private final SessionLimitService sessionLimitService;
+    private final DatabaseLimitService databaseLimitService;
 
-    public VacationService(EmployeeRepo employeeRepo, VacationRepo vacationRepo, EmployeeService employeeService) {
+    public VacationService(EmployeeRepo employeeRepo, VacationRepo vacationRepo, EmployeeService employeeService, SessionLimitService sessionLimitService, DatabaseLimitService databaseLimitService) {
         this.employeeRepo = employeeRepo;
         this.vacationRepo = vacationRepo;
         this.employeeService = employeeService;
+        this.sessionLimitService = sessionLimitService;
+        this.databaseLimitService = databaseLimitService;
     }
 
     public Long calcDuration(@NonNull Vacation vacation) {
@@ -36,10 +42,17 @@ public class VacationService {
 
 
     @PreAuthorize("isAuthenticated()")
-    public void submitVacationRequest(User user,VacationRequestDTO dto) {
+    public void submitVacationRequest(User user,VacationRequestDTO dto, UUID sessionId) {
         Employee employee = employeeService.checkEmployeeForUser(user);
         Vacation vacation = new Vacation();
 
+        databaseLimitService.ensureCanCreate(
+                RecordType.VACATION
+        );
+
+        if(dto.getStartDate().isAfter(dto.getEndDate())){
+            throw new IllegalStateException("End date cannot be before start date");
+        }
         if(!Objects.equals(employee.getEmployeeId(), dto.getEmployeeId())){
             throw new AccessDeniedException(
                     "You cannot submit vacation for others"
@@ -51,13 +64,18 @@ public class VacationService {
                 )
         ));
 
-        vacation.setRequestDate(dto.getRequestDate());
+        vacation.setRequestDate(LocalDate.now());
         vacation.setStartDate(dto.getStartDate());
         vacation.setEndDate(dto.getEndDate());
         vacation.setStatus(StatusEnum.PENDING);
 
         Long duration = calcDuration(vacation);
         vacation.setDuration(duration);
+
+        sessionLimitService.consumeCreation(
+                sessionId,
+                user
+        );
 
         vacationRepo.save(vacation);
 
@@ -92,7 +110,9 @@ public class VacationService {
         vacationShowDTO.setStartDate(v.getStartDate());
         vacationShowDTO.setEndDate(v.getEndDate());
         vacationShowDTO.setDuration(v.getDuration());
-        vacationShowDTO.setApprovedBy(v.getReviewedBy().getFirstName() + " " + v.getReviewedBy().getLastName());
+        if(v.getReviewedBy() != null) {
+            vacationShowDTO.setApprovedBy(v.getReviewedBy().getFirstName() + " " + v.getReviewedBy().getLastName());
+        }
         vacationShowDTO.setStatusId(v.getStatus());
 
         return vacationShowDTO;
@@ -107,7 +127,20 @@ public class VacationService {
 
         List<VacationShowDTO> vacationShowDTOList = new ArrayList<>();
         List<Vacation> vacationList = vacationRepo
-                .findByEmployee_DepartmentId(employee.getDepartment().getDepartmentId());
+                .findByEmployee_Department_DepartmentId(employee.getDepartment().getDepartmentId());
+
+        for (Vacation v : vacationList){
+            vacationShowDTOList.add(putVacationIntoShowFormat(v));
+        }
+        return vacationShowDTOList;
+    }
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN')")
+    public List<VacationShowDTO> viewAllVacationRequestsAdmin() {
+
+        List<VacationShowDTO> vacationShowDTOList = new ArrayList<>();
+        List<Vacation> vacationList = vacationRepo.findAll();
 
         for (Vacation v : vacationList){
             vacationShowDTOList.add(putVacationIntoShowFormat(v));

@@ -1,17 +1,17 @@
 package com.em.em_backend.model;
 
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 
 import java.time.Instant;
+import java.util.UUID;
 
 @Entity
 @Table(name = "refresh_tokens")
-@AllArgsConstructor
+@Getter
+@Setter
 @NoArgsConstructor
-@Data
+@AllArgsConstructor
 public class RefreshToken {
 
     @Id
@@ -26,12 +26,18 @@ public class RefreshToken {
     @Column(name = "token_hash", nullable = false, unique = true)
     private String tokenHash;
 
-    @Column(name = "created_at")
+    @Column(name = "created_at",nullable = false)
     private Instant createdAt;
 
-    @Column(name = "expires_at")
+    @Column(name = "expires_at",nullable = false)
     private Instant expiresAt;
 
     @Column(name = "revoked_at")
     private Instant revokedAt;
+
+    @Column(name = "session_id", nullable = false, unique = true)
+    private UUID sessionId;
+
+    @Column(name = "creation_counter", nullable = false)
+    private int creationCounter = 0;
 }
